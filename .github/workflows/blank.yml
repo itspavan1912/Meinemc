@@ -3,22 +3,17 @@ name: Build MINE MC Launcher
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
 permissions:
   contents: read
-
-env:
-  UPSTREAM_REPO: https://github.com/AngelAuraMC/Amethyst-Android.git
 
 jobs:
   build:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout MINE MC project
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install dependencies
@@ -33,14 +28,16 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
 
-      - name: Install Android build tools
+      - name: Install Android SDK packages
         run: |
-          sdkmanager "ndk;27.2.12479018" \
-            "cmake;3.22.1" \
-            "platform-tools" \
-            "platforms;android-35"
+          sdkmanager "platforms;android-35"
+          sdkmanager "build-tools;35.0.0"
+          sdkmanager "ndk;27.2.12479018"
+          sdkmanager "cmake;3.22.1"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -50,7 +47,7 @@ jobs:
       - name: Download Amethyst source
         run: |
           git clone --recursive --depth 1 \
-            "$UPSTREAM_REPO" upstream
+            https://github.com/AngelAuraMC/Amethyst-Android.git upstream
 
       - name: Apply MINE MC branding
         run: |
@@ -60,12 +57,11 @@ jobs:
         working-directory: upstream
         run: |
           chmod +x gradlew
-          ./gradlew :app_pojavlauncher:assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MINE-MC-Launcher
-          path: upstream/app_pojavlauncher/build/outputs/apk/debug/*.apk
+          path: upstream/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 14
